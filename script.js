@@ -409,60 +409,120 @@ function(sectionId) {
 /* RAJNIK BIRTHDAY - CONTINUOUS BACKGROUND MUSIC */
 
 (() => {
-    let birthdayAudio;
 
-    function initializeBirthdayAudio() {
+    let birthdayAudio = null;
+    let musicStarted = false;
+    let musicStarting = false;
+
+    function initializeBirthdayMusic() {
+
         if (birthdayAudio) return;
 
-        // Remove any previous visible music controls.
-        document.getElementById("birthdayMusicControl")?.remove();
-        document.getElementById("globalMusicButton")?.remove();
+        birthdayAudio = new Audio(
+            new URL("assets/birthday_theme.wav", document.baseURI).href
+        );
 
-        birthdayAudio = new Audio("assets/birthday_theme.wav");
         birthdayAudio.loop = true;
         birthdayAudio.volume = 0.45;
         birthdayAudio.preload = "auto";
 
-        async function beginSoundtrack() {
-            if (!birthdayAudio.paused) return;
+        async function startMusic() {
+
+            if (musicStarted || musicStarting) return;
+
+            musicStarting = true;
 
             try {
-                await birthdayAudio.play();
+
+                const playback = birthdayAudio.play();
+
+                if (playback !== undefined) {
+                    await playback;
+                }
+
+                musicStarted = true;
+
+                // Remove fallback listeners only after playback succeeds.
+                removeInteractionListeners();
+
+                console.log("Birthday soundtrack started.");
+
             } catch (error) {
-                // Browser may require the visitor's first interaction.
+
+                // Keep listening. A later genuine interaction can retry.
+                musicStarted = false;
+
+                console.log(
+                    "Waiting for an allowed playback interaction."
+                );
+
+            } finally {
+
+                musicStarting = false;
+
             }
         }
 
-        // Attempt playback immediately from the beginning.
-        birthdayAudio.currentTime = 0;
-        beginSoundtrack();
+        function handleInteraction() {
 
-        // Start automatically on the first interaction if blocked.
-        function resumeOnInteraction() {
-            beginSoundtrack();
+            // play() is invoked directly from the user's interaction.
+            startMusic();
+
+        }
+
+        function removeInteractionListeners() {
 
             document.removeEventListener(
-                "pointerdown", resumeOnInteraction
+                "pointerdown", handleInteraction, true
             );
+
             document.removeEventListener(
-                "keydown", resumeOnInteraction
+                "touchend", handleInteraction, true
+            );
+
+            document.removeEventListener(
+                "click", handleInteraction, true
+            );
+
+            document.removeEventListener(
+                "keydown", handleInteraction, true
             );
         }
 
+        // Register mobile and desktop interaction fallbacks.
         document.addEventListener(
-            "pointerdown", resumeOnInteraction
+            "pointerdown", handleInteraction, true
         );
 
         document.addEventListener(
-            "keydown", resumeOnInteraction
+            "touchend", handleInteraction, true
         );
+
+        document.addEventListener(
+            "click", handleInteraction, true
+        );
+
+        document.addEventListener(
+            "keydown", handleInteraction, true
+        );
+
+        // First attempt: automatic playback on page load.
+        startMusic();
+
     }
 
     if (document.readyState === "loading") {
+
         document.addEventListener(
-            "DOMContentLoaded", initializeBirthdayAudio
+            "DOMContentLoaded",
+            initializeBirthdayMusic,
+            { once: true }
         );
+
     } else {
-        initializeBirthdayAudio();
+
+        initializeBirthdayMusic();
+
     }
+
 })();
